@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="ckb" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>وەرگێڕی فیلم</title>
+<style>
+:root{--bg:#faf8f4;--fg:#1d1b17;--mut:#6b665c;--card:#fff;--line:#e3ded3;--acc:#1f6f5c;--accfg:#fff;--bad:#b3261e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#15140f;--fg:#f1ede4;--mut:#a39d90;--card:#1f1d17;--line:#35322a;--acc:#4fb89e;--accfg:#08231c;--bad:#f2b8b5}}
+:root[data-theme="dark"]{--bg:#15140f;--fg:#f1ede4;--mut:#a39d90;--card:#1f1d17;--line:#35322a;--acc:#4fb89e;--accfg:#08231c;--bad:#f2b8b5}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.7 "Noto Naskh Arabic","Segoe UI",Tahoma,Arial,sans-serif}
+main{max-width:640px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:1.5rem;margin:0 0 4px}
+p.sub{color:var(--mut);margin:0 0 18px;font-size:.95rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+label{display:block;font-weight:600;margin-bottom:6px}
+select,input[type=file]{width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--fg);font:inherit}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+button{font:inherit;font-weight:600;border:0;border-radius:12px;padding:12px 16px;cursor:pointer;background:var(--acc);color:var(--accfg);width:100%;margin-top:12px}
+button.sec{background:transparent;color:var(--fg);border:1px solid var(--line)}
+button:disabled{opacity:.5;cursor:default}
+.bar{height:10px;background:var(--line);border-radius:6px;overflow:hidden;margin-top:12px}
+.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .3s}
+#st{margin-top:8px;color:var(--mut);font-size:.92rem}
+#st.err{color:var(--bad)}
+.prev{max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:.95rem;white-space:pre-wrap;background:var(--bg)}
+.note{font-size:.88rem;color:var(--mut)}
+.hide{display:none}
+</style>
+</head>
+<body>
+<main>
+<h1>🎬 وەرگێڕی ژێرنووسی فیلم</h1>
+<p class="sub">فایلی ژێرنووس (SRT یان VTT)ی فیلمەکە باربکە، ئەوەندەی تەواوی فیلمەکە وەردەگێڕدرێت.</p>
+
+<div class="card">
+  <label for="f">١. فایلی ژێرنووس</label>
+  <input id="f" type="file" accept=".srt,.vtt,.txt">
+  <div id="info" class="note" style="margin-top:6px"></div>
+</div>
+
+<div class="card">
+  <div class="row">
+    <div><label for="src">لە زمانی</label>
+      <select id="src"><option value="the source language (auto-detect, usually English)">ئینگلیزی / خۆکار</option><option value="Arabic">عەرەبی</option><option value="Turkish">تورکی</option><option value="Persian">فارسی</option><option value="French">فەڕەنسی</option><option value="German">ئەڵمانی</option><option value="Spanish">ئیسپانی</option><option value="Korean">کۆری</option><option value="Japanese">یابانی</option></select></div>
+    <div><label for="tgt">بۆ زمانی</label>
+      <select id="tgt"><option value="Central Kurdish (Sorani) in Kurdish Arabic script (ۆ ێ ڵ ڕ ە), with correct Sorani spelling">کوردی سۆرانی</option><option value="Northern Kurdish (Kurmanji) in Latin Hawar script">کوردی کورمانجی</option></select></div>
+  </div>
+  <button id="go" disabled>٢. دەستپێبکە</button>
+  <button id="stop" class="sec hide">وەستاندن</button>
+  <div class="bar"><i id="pb"></i></div>
+  <div id="st"></div>
+</div>
+
+<div class="card hide" id="res">
+  <label>پێشبینین</label>
+  <div class="prev" id="prev"></div>
+  <button id="dl">٣. داگرتنی ژێرنووس</button>
+  <p class="note">فایلەکە بە .txt دادەگیرێت؛ ناوی کۆتایی بکە بە .srt بۆ ئەوەی لە لێدەرەکەت (VLC و هتد) کار بکات.</p>
+</div>
+
+<p class="note">ئاگاداری: وەرگێڕانی ئۆتۆماتیکی زۆر باشە بەڵام ١٠٠٪ بێ هەڵە نییە. بۆ فیلمێکی گرنگ، سەرنجێکی خێرا بدە بە دەقەکە. ئەم پەڕەیە دەنگ ناگۆڕێت (دەبلاژ)، تەنها ژێرنووس وەردەگێڕێت.</p>
+</main>
+
+<script>
+(function(){
+var $=function(i){return document.getElementById(i)};
+var blocks=[],cues=[],out=[],ctrl=null,fname="subtitle";
+
+function parse(txt){
+  blocks=[];cues=[];
+  var parts=txt.replace(/^\uFEFF/,"").replace(/\r/g,"").trim().split(/\n{2,}/);
+  parts.forEach(function(p){
+    var ls=p.split("\n"),k=-1;
+    for(var i=0;i<ls.length;i++){if(ls[i].indexOf("-->")>-1){k=i;break}}
+    if(k<0||k===ls.length-1){blocks.push({raw:p});return}
+    var c={head:ls.slice(0,k+1).join("\n"),text:ls.slice(k+1).join("\n")};
+    blocks.push({cue:cues.length});cues.push(c);
+  });
+}
+
+$("f").addEventListener("change",function(e){
+  var f=e.target.files[0];if(!f)return;
+  fname=f.name.replace(/\.[^.]+$/,"");
+  var r=new FileReader();
+  r.onload=function(){
+    parse(String(r.result));
+    $("info").textContent=cues.length?("ژمارەی دێڕەکان: "+cues.length):"ئەم فایلە ژێرنووسی تێدا نییە.";
+    $("go").disabled=!cues.length;$("res").classList.add("hide");$("pb").style.width="0";$("st").textContent="";
+  };
+  r.readAsText(f);
+});
+
+function build(){
+  var o=[];
+  blocks.forEach(function(b){
+    if(b.raw!==undefined)o.push(b.raw);
+    else{var c=cues[b.cue];o.push(c.head+"\n"+(out[b.cue]!=null?out[b.cue]:c.text))}
+  });
+  return o.join("\n\n")+"\n";
+}
+
+function setSt(t,err){var s=$("st");s.textContent=t;s.className=err?"err":""}
+
+$("go").addEventListener("click",async function(){
+  var sample=await claude.use("sample");
+  if(!sample){setSt("ئەم تایبەتمەندییە لێرە بەردەست نییە. پەڕەکە لە claude.ai بکەرەوە.",true);return}
+  ctrl=new AbortController();out=new Array(cues.length);
+  $("go").disabled=true;$("stop").classList.remove("hide");$("res").classList.add("hide");
+  var N=30,fails=0,src=$("src").value,tgt=$("tgt").value,ctx="";
+  for(var s=0;s<cues.length;s+=N){
+    if(ctrl.signal.aborted)break;
+    var slice=cues.slice(s,s+N).map(function(c){return c.text});
+    var prompt="You are an expert professional film subtitle translator. Translate every item below from "+src+" into "+tgt+".\n"+
+      "Rules: be faithful and complete, never skip, merge or add items; use natural spoken dialogue wording that fits subtitles; keep names, numbers, punctuation, HTML tags like <i> and line breaks (\\n) in place; double-check spelling of every word.\n"+
+      (ctx?"Previous lines for context only (do not translate): "+ctx+"\n":"")+
+      "Input (JSON array of "+slice.length+" strings):\n"+JSON.stringify(slice)+
+      "\nReturn ONLY a JSON array of exactly "+slice.length+" translated strings, same order.";
+    var ok=false;
+    for(var t=0;t<2&&!ok&&!ctrl.signal.aborted;t++){
+      try{
+        var r=await sample.json(prompt,{signal:ctrl.signal,cache:false,modelTier:"complex"});
+        if(Array.isArray(r)&&r.length===slice.length){
+          for(var j=0;j<r.length;j++)out[s+j]=String(r[j]);ok=true;
+        }
+      }catch(e){
+        if(ctrl.signal.aborted)break;
+        if(e&&e.code==="not_granted"){setSt("ڕێگەپێدان نەدرا.",true);t=9;s=1e9;break}
+        if(e&&e.code==="rate_limited"){await new Promise(function(r){setTimeout(r,4000)})}
+      }
+    }
+    if(!ok&&!ctrl.signal.aborted)fails+=slice.length;
+    ctx=slice.slice(-3).join(" | ");
+    var done=Math.min(s+N,cues.length);
+    $("pb").style.width=(done/cues.length*100)+"%";
+    setSt("وەرگێڕدرا: "+done+" لە "+cues.length);
+  }
+  $("stop").classList.add("hide");$("go").disabled=false;
+  var got=out.filter(function(x){return x!=null}).length;
+  if(!got){setSt("وەرگێڕان سەرکەوتوو نەبوو. دووبارە هەوڵبدەرەوە.",true);return}
+  setSt(ctrl.signal.aborted?"وەستێنرا. بەشی وەرگێڕدراو ئامادەیە.":(fails?("تەواو بوو، بەڵام "+fails+" دێڕ وەرنەگێڕدرا و بە دەقی ڕەسەن ماونەتەوە."):"تەواوی ژێرنووسەکە وەرگێڕدرا ✓"),fails>0);
+  var txt=build();$("prev").textContent=txt.slice(0,1800)+(txt.length>1800?"\n…":"");
+  $("res").classList.remove("hide");
+});
+
+$("stop").addEventListener("click",function(){if(ctrl)ctrl.abort()});
+
+$("dl").addEventListener("click",async function(){
+  try{
+    var d=await claude.use("downloads");
+    if(!d){setSt("داگرتن لێرە بەردەست نییە.",true);return}
+    await d.save({filename:fname+".ku.txt",data:build()});
+  }catch(e){if(!e||e.code!=="declined")setSt("داگرتن سەرکەوتوو نەبوو.",true)}
+});
+})();
+</script>
+</body>
+</html>
